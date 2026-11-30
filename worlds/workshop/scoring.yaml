@@ -1,0 +1,6 @@
+schema: noma-scoring/0.1
+subjects:
+  machine:
+    sound: {when: {fault: sound}, response: none, problem: false}
+    worn_bearing: {when: {fault: worn_bearing}, response: regrease, problem: true}
+    overheating: {when: {fault: overheating}, response: shutdown, problem: true}

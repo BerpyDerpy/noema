@@ -1,0 +1,38 @@
+# Development variations along the named seed axes (brief section 7, P34) and matched pairs (P35).
+# Held-out variations belong in a file of the project lead's own, in this format, not here.
+# `set` is a path into the world files; `to` replaces what is there.
+schema: noma-conditions/0.1
+
+axes:
+  layout:
+    wider_paths:
+      - {set: environment/place/1/gap_m, to: {range: [2, 3]}}
+    rows_the_other_way:
+      - {set: environment/place/1/along, to: "y"}
+  pairing:
+    nutrient_shortage_where_drainage_is_poor:
+      - {set: environment/hidden_states/1/prefer, to: {drainage: poor, weight: 4}}
+  parameters:
+    noisier_sensors:
+      - {set: actions/sensors/wide_look/reads/0/accuracy, to: [{within_m: 2, value: 0.75}, {within_m: 5, value: 0.60}]}
+      - {set: actions/sensors/close_look/reads/0/accuracy, to: [{within_m: 1, value: 0.80}]}
+      - {set: actions/sensors/close_look/reads/1/accuracy, to: [{within_m: 1, value: 0.80}]}
+      - {set: actions/sensors/close_look/reads/2/accuracy, to: [{within_m: 1, value: 0.80}]}
+    fast_spread:
+      - {set: objects/dynamics/2/chance, to: 0.15}
+    small_battery:
+      - {set: environment/budget/battery_wh, to: {range: [50, 60]}}
+  rule_flips:
+    drainage_works_backwards:
+      - {set: environment/hidden_states/0/prefer/drainage, to: poor}
+      - {set: environment/hidden_states/2/prefer/drainage, to: good}
+
+pairs:
+  drainage_south:
+    area: south_field
+    attribute: drainage
+    low: good
+    high: poor
+    expect:
+      - {explanation: disease, more_in: high}
+      - {explanation: water_stress, more_in: low}

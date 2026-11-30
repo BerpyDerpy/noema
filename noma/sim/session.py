@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 from noma.sim.engine import ENGINE_VERSION, Sim
-from noma.sim.worldfile import WorldSpec, load_world
+from noma.sim.worldfile import WorldSpec, load_world, with_changes
 
 
 class Session:
@@ -32,6 +32,7 @@ class Session:
                 "seed": seed,
                 "world_dir": str(spec.folder),
                 "world_hash": spec.hash,
+                "changes": spec.changes,
                 "attempt": self.sim.world.attempt,
                 "engine": ENGINE_VERSION,
                 "agent": agent,
@@ -94,6 +95,8 @@ def replay(path, log_path=None) -> list[str]:
     records = read_log(path)
     header = records[0]
     spec = load_world(header["world_dir"])
+    if header.get("changes"):
+        spec = with_changes(spec, header["changes"])
     problems = []
     if spec.hash != header["world_hash"]:
         problems.append("the world files have changed since this run")

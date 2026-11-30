@@ -1,0 +1,9 @@
+# How conclusions are judged. Only the scorer reads this; agents never do.
+# Each answer names a true state. First match wins.
+schema: noma-scoring/0.1
+subjects:
+  plant:
+    healthy: {when: {cause: healthy}, response: none, problem: false}
+    water_stress: {when: {cause: water_stress}, response: irrigate, problem: true}
+    nutrient_shortage: {when: {cause: nutrient_shortage}, response: fertilise, problem: true}
+    disease: {when: {cause: disease}, response: quarantine, problem: true}

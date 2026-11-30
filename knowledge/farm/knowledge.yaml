@@ -1,0 +1,85 @@
+# A minimal stand-in (M1), so the baselines have something to reason with. M2 writes the real one.
+# Written from general knowledge, in words. It must not copy the simulator's numbers.
+schema: noma-knowledge/0.1
+provenance: {written_by: model_draft, reviewed_by_human: false, source: general agronomy knowledge}
+
+kinds:
+  plant:
+    investigate: true
+    blocks: true
+    explanations:
+      healthy:
+        how_common: usually
+        response: none
+        signs:
+          canopy: {normal: usually, dull: rarely, patchy: rarely}
+          leaf_texture: {normal: usually, dry: rarely}
+          yellowing: {none: usually, older_leaves: rarely, all_leaves: rarely}
+          leaf_spots: {none: usually, few: rarely, many: never}
+          soil_moisture: {typically: [20, 40]}
+          soil_nutrient: {typically: [30, 70]}
+      water_stress:
+        how_common: rarely
+        context: [{when: {drainage: good}, how_common: occasionally}]
+        problem: true
+        response: irrigate
+        signs:
+          canopy: {normal: sometimes, dull: often, patchy: sometimes}
+          leaf_texture: {normal: sometimes, dry: usually}
+          yellowing: {none: often, older_leaves: sometimes, all_leaves: sometimes}
+          leaf_spots: {none: usually, few: rarely, many: never}
+          soil_moisture: {typically: [5, 20]}
+          soil_nutrient: {typically: [30, 70]}
+      nutrient_shortage:
+        how_common: rarely
+        problem: true
+        response: fertilise
+        signs:
+          canopy: {normal: sometimes, dull: often, patchy: sometimes}
+          leaf_texture: {normal: usually, dry: rarely}
+          yellowing: {none: occasionally, older_leaves: usually, all_leaves: occasionally}
+          leaf_spots: {none: usually, few: rarely, many: never}
+          soil_moisture: {typically: [20, 40]}
+          soil_nutrient: {typically: [5, 30]}
+      disease:
+        how_common: rarely
+        context: [{when: {drainage: poor}, how_common: occasionally}]
+        problem: true
+        response: quarantine
+        signs:
+          canopy: {normal: sometimes, dull: sometimes, patchy: often}
+          leaf_texture: {normal: usually, dry: sometimes}
+          yellowing: {none: often, older_leaves: sometimes, all_leaves: sometimes}
+          leaf_spots: {none: occasionally, few: often, many: sometimes}
+          soil_moisture: {typically: [20, 40]}
+          soil_nutrient: {typically: [30, 70]}
+
+  ground:
+    explanations:
+      firm:
+        how_common: usually
+        response: none
+        signs:
+          shade: {normal: usually, dark: occasionally}
+          standing_water: {none: usually, film: rarely, pool: never}
+          ground_moisture: {typically: [15, 45]}
+      shallow:
+        how_common: rarely
+        context: [{when: {drainage: poor}, how_common: occasionally}]
+        hazard: true
+        response: avoid
+        signs:
+          shade: {normal: sometimes, dark: usually}
+          standing_water: {none: occasionally, film: usually, pool: occasionally}
+          ground_moisture: {typically: [45, 75]}
+      deep:
+        how_common: rarely
+        hazard: true
+        response: avoid
+        signs:
+          shade: {normal: occasionally, dark: usually}
+          standing_water: {none: rarely, film: sometimes, pool: usually}
+          ground_moisture: {typically: [60, 95]}
+
+  ditch:
+    blocks: true

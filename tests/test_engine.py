@@ -352,6 +352,7 @@ def test_changing_one_setting_leaves_the_rest_alone(tmp_path, farm):
     copy = tmp_path / "copy"
     shutil.copytree(farm.folder, copy)
     f = copy / "environment.yaml"
-    f.write_text(f.read_text().replace("time_s: 14400", "time_s: 9000"))
+    assert "time_s: 21600" in f.read_text()  # or the change below would do nothing
+    f.write_text(f.read_text().replace("time_s: 21600", "time_s: 9000"))
     a, b = Sim(farm, 8), Sim(load_world(copy), 8)
     assert a.last_truth == b.last_truth and a.cell == b.cell and a.battery_wh == b.battery_wh

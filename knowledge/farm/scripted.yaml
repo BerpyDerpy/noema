@@ -1,0 +1,17 @@
+# Fixed rules for the scripted row-by-row rover. First match wins.
+schema: noma-knowledge/0.1
+survey: {sensor: wide_look, every_m: 5}
+examine:
+  - {of: plant, when: {canopy: [dull, patchy]}, sensor: close_look}
+  - {of: plant, when: {leaf_spots: [few, many]}, sensor: soil_probe}
+  - {of: plant, when: {yellowing: [older_leaves]}, sensor: soil_probe}
+  - {of: plant, when: {leaf_texture: [dry]}, sensor: soil_probe}
+conclude:
+  - {when: {soil_moisture: {below: 20}}, explanation: water_stress}
+  - {when: {soil_nutrient: {below: 30}}, explanation: nutrient_shortage}
+  - {when: {leaf_spots: [many]}, explanation: disease}
+  - {when: {leaf_spots: [few], canopy: [patchy]}, explanation: disease}
+  - {explanation: healthy}
+before_entering:
+  - {of: ground, when: {standing_water: [film, pool]}, avoid: true}
+  - {of: ground, check: close_look}

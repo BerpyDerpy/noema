@@ -302,6 +302,33 @@ class Sim:
             reading["std"] = read.get("rated_std", read["std"])
         return reading
 
+    def all_readings(self) -> list[tuple[str, tuple, dict]]:
+        """Every reading there is, at the current moment, for free: (sensor, spot, thing).
+
+        Not part of the message contract. Only the harness uses it, for the upper-bound baseline.
+        Taken from every spot a rover could stand.
+        """
+        world = self.world
+        found = []
+        for name, sensor in world.actions["sensors"].items():
+            for cell, under in world.at.items():
+                if world.blocks(under):
+                    continue
+                for thing in self._at_spot(cell, name, sensor):
+                    found.append((name, world.centre(cell), thing))
+        return found
+
+    def _at_spot(self, cell, name, sensor):
+        here, self.cell = self.cell, cell  # noise depends on where the rover stands
+        try:
+            return [
+                {**self._listing(t), "readings": [self._reading(name, r, t) for r in sensor["reads"] if r["of"] == t.type]}
+                for t in self.world.within(cell, sensor["range_m"])
+                if any(r["of"] == t.type for r in sensor["reads"])
+            ]
+        finally:
+            self.cell = here
+
     def _do_wait(self, message):
         duration = message["duration_s"]
         spent_s, spent_wh, ran_out = self._spend(duration, duration * self.world.actions["wait"]["energy_wh_per_s"])

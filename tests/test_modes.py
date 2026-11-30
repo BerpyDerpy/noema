@@ -31,7 +31,7 @@ def test_log_has_everything(spec, tmp_path):
     assert [r["log"] for r in records][0] == "header" and records[-1]["log"] == "end"
     steps = [r for r in records if r["log"] == "step"]
     assert [r["step"] for r in steps] == list(range(len(steps)))
-    assert set(records[0]) == {"log", "seed", "world_dir", "world_hash", "attempt", "engine", "agent", "run_start"}
+    assert set(records[0]) == {"log", "seed", "world_dir", "world_hash", "changes", "attempt", "engine", "agent", "run_start"}
     full = steps[0]["truth"]["full"]
     assert all({"type", "x_m", "y_m", "hidden", "properties"} == set(t) for t in full.values())
     assert all({"changed", "causes", "violations"} == set(r["truth"]) for r in steps[1:])

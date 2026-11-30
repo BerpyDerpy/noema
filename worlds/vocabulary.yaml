@@ -10,5 +10,6 @@ extra: [crop, crops, farm, farming, leaf, leaves, mud, muddy, disease, diseased,
 neutral:
   [none, normal, all, many, per, out, main,   # ordinary English
    north, south,                              # directions
+   avoid,                                     # a response name in the knowledge files
    cause, noise,                              # the engine's own generic ideas
-   close, deep, look, dark, field]            # programming words: close a file, deep copy, dataclass field, dark theme
+   close, deep, look, dark, field, pool]            # programming words: close a file, deep copy, dataclass field, dark theme, process pool

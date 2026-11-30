@@ -1,0 +1,12 @@
+# Fixed rules for the scripted row-by-row rover. First match wins.
+schema: noma-knowledge/0.1
+survey: {sensor: sweep, every_m: 6}
+examine:
+  - {of: machine, when: {noise_level: [rough]}, sensor: thermal_camera}
+  - {of: machine, when: {noise_level: [rough], casing_temp: {below: 65}}, sensor: vibration_probe}
+conclude:
+  - {when: {casing_temp: {above: 65}}, explanation: overheating}
+  - {when: {vibration: {above: 6}}, explanation: worn_bearing}
+  - {explanation: sound}
+before_entering:
+  - {of: slab, when: {sheen: [shiny]}, avoid: true}

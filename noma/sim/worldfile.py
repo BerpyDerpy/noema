@@ -4,10 +4,12 @@ Anything wrong raises WorldFileError naming the file and line, so a typo in a da
 file never turns into a silently different world.
 """
 
+import copy
 import hashlib
+import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -60,7 +62,7 @@ def _mapping(loader, yaml_node):
 _Loader.add_constructor("tag:yaml.org,2002:map", _mapping)
 
 
-def _read(path: Path) -> Node:
+def read_yaml(path: Path) -> Node:
     if not path.is_file():
         raise WorldFileError(f"{path}: file is missing")
     with open(path, encoding="utf-8") as stream:
@@ -458,6 +460,7 @@ class WorldSpec:
     folder: Path
     raw: dict
     hash: str
+    changes: list = field(default_factory=list)  # settings replaced by a condition (noma/bench)
 
     @property
     def name(self) -> str:
@@ -487,7 +490,7 @@ def _check(files):
 
 def load_world(folder) -> WorldSpec:
     folder = Path(folder)
-    raw = {name: _read(folder / f"{name}.yaml") for name in FILES}
+    raw = {name: read_yaml(folder / f"{name}.yaml") for name in FILES}
     for data in raw.values():
         _check_settings(data)
     digest = hashlib.sha256()
@@ -497,3 +500,46 @@ def load_world(folder) -> WorldSpec:
     spec = WorldSpec(folder, raw, "sha256:" + digest.hexdigest()[:16])
     spec.for_seed(1)  # check once with some settings drawn, so errors show at load time
     return spec
+
+
+# --- variations ----------------------------------------------------------------------
+
+
+def with_changes(spec: WorldSpec, changes: list[dict]) -> WorldSpec:
+    """The same world with some settings replaced. `set` is a path such as environment/place/1/gap_m."""
+    raw = copy.deepcopy(spec.raw)
+    plain = []
+    for change in changes:
+        value = copy.deepcopy(change["to"])
+        _put(raw, change["set"], value)
+        plain.append({"set": change["set"], "to": _plain(value)})
+    if raw["environment"].get("development_seeds") != spec.raw["environment"]["development_seeds"]:
+        raise WorldFileError("a condition may not change which seeds are development seeds")
+    _check_settings(raw)
+    changes = spec.changes + plain
+    digest = hashlib.sha256((spec.hash + json.dumps(plain, sort_keys=True)).encode()).hexdigest()[:16]
+    result = WorldSpec(spec.folder, raw, "sha256:" + digest, changes)
+    result.for_seed(1)
+    return result
+
+
+def _plain(value):
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    return [_plain(v) for v in value] if isinstance(value, list) else value
+
+
+def _put(raw, path, value):
+    *parts, last = path.split("/")
+    node = raw
+    for part in parts:
+        try:
+            node = node[int(part)] if isinstance(node, list) else node[part]
+        except (KeyError, IndexError, ValueError, TypeError):
+            raise WorldFileError(f"condition: there is no '{path}'") from None
+    if isinstance(node, list) and last.isdigit() and int(last) < len(node):
+        node[int(last)] = value
+    elif isinstance(node, dict):
+        node[last] = value  # may add a setting the world file omits; the checker judges it
+    else:
+        raise WorldFileError(f"condition: there is no '{path}'")

@@ -37,11 +37,22 @@ def names_in(world: Path) -> set[str]:
     return names
 
 
+def names_in_knowledge(path: Path) -> set[str]:
+    names = set()
+    for kind in yaml.safe_load(path.read_text())["kinds"].values():
+        for name, explanation in kind.get("explanations", {}).items():
+            names.update([name, explanation["response"], *explanation["signs"]])
+    return names
+
+
 def banned_words() -> set[str]:
     lists = yaml.safe_load((ROOT / "worlds" / "vocabulary.yaml").read_text())
     banned = set(lists["extra"])
     for world in WORLDS:
         for name in names_in(world):
+            banned |= words_in(name)
+    for path in (ROOT / "knowledge").glob("*/knowledge.yaml"):
+        for name in names_in_knowledge(path):
             banned |= words_in(name)
     return {word for word in banned if len(word) > 1} - set(lists["neutral"])
 
@@ -59,7 +70,7 @@ def test_no_domain_words(path):
 
 def test_the_check_catches_things():
     banned = banned_words()
-    assert {"leaf", "spots", "mud", "nutrient", "bearing", "slick"} <= banned
+    assert {"leaf", "spots", "mud", "nutrient", "bearing", "slick", "quarantine", "regrease"} <= banned
     for sample in ("if leaf_spots:", "isYellow = 1", "# avoid mud", "plants = []", "<p>soil</p>"):
         assert offending(sample, banned), sample
     assert len(CODE) > 8 and len(WORLDS) >= 2

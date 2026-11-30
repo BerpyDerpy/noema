@@ -5,7 +5,7 @@ mission_text: >
   and tell me which ones need attention first.
 
 grid: {width: 20, height: 20, cell_m: 1.0}
-budget: {battery_wh: {range: [55, 70]}, time_s: 14400, max_steps: 2000}
+budget: {battery_wh: {range: [80, 95]}, time_s: 21600, max_steps: 2000}
 development_seeds: {from: 1, to: 9999}
 
 areas:

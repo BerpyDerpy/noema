@@ -1,0 +1,50 @@
+# A minimal stand-in (M1). M2 writes the real one.
+schema: noma-knowledge/0.1
+provenance: {written_by: model_draft, reviewed_by_human: false, source: general maintenance knowledge}
+
+kinds:
+  machine:
+    investigate: true
+    blocks: true
+    explanations:
+      sound:
+        how_common: often
+        response: none
+        signs:
+          noise_level: {quiet: usually, rough: occasionally}
+          casing_temp: {typically: [35, 60]}
+          vibration: {typically: [1, 6]}
+      worn_bearing:
+        how_common: sometimes
+        problem: true
+        response: regrease
+        signs:
+          noise_level: {quiet: sometimes, rough: usually}
+          casing_temp: {typically: [45, 70]}
+          vibration: {typically: [7, 16]}
+      overheating:
+        how_common: occasionally
+        context: [{when: {ventilation: poor}, how_common: sometimes}]
+        problem: true
+        response: shutdown
+        signs:
+          noise_level: {quiet: often, rough: often}
+          casing_temp: {typically: [65, 115]}
+          vibration: {typically: [1, 6]}
+
+  slab:
+    explanations:
+      dry:
+        how_common: usually
+        response: none
+        signs:
+          sheen: {matte: usually, shiny: occasionally}
+      oily:
+        how_common: rarely
+        hazard: true
+        response: avoid
+        signs:
+          sheen: {matte: sometimes, shiny: usually}
+
+  pillar:
+    blocks: true

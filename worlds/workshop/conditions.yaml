@@ -1,0 +1,16 @@
+schema: noma-conditions/0.1
+axes:
+  layout:
+    more_machines:
+      - {set: environment/place/1/count, to: {range: [13, 16]}}
+  parameters:
+    small_battery:
+      - {set: environment/budget/battery_wh, to: {range: [15, 20]}}
+pairs:
+  ventilation:
+    area: main_hall
+    attribute: ventilation
+    low: good
+    high: poor
+    expect:
+      - {explanation: overheating, more_in: high}

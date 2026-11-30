@@ -1,0 +1,25 @@
+schema: noma-world/0.1
+
+drive: {max_hop_m: 2.0, time_s_per_m: 4, energy_wh_per_m: 0.15}
+wait: {energy_wh_per_s: 0.0005}
+
+sensors:
+  sweep:
+    aim: area
+    range_m: 8.0
+    cost: {time_s: 15, energy_wh: 0.1}
+    reads:
+      - {property: noise_level, of: machine, accuracy: [{within_m: 4, value: 0.85}, {within_m: 8, value: 0.70}], miss: 0.05}
+      - {property: sheen, of: slab, accuracy: [{within_m: 4, value: 0.85}, {within_m: 8, value: 0.70}], miss: 0.05}
+  thermal_camera:
+    aim: thing
+    range_m: 4.0
+    cost: {time_s: 30, energy_wh: 0.2}
+    reads:
+      - {property: casing_temp, of: machine, std: 5, miss: 0.0}
+  vibration_probe:
+    aim: thing
+    range_m: 2.0
+    cost: {time_s: 120, energy_wh: 0.6}
+    reads:
+      - {property: vibration, of: machine, std: 0.8, miss: 0.0}

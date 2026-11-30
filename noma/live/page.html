@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOMA live</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --page:#f3f2ee; --panel:#fff; --ink:#22252a; --soft:#676c75; --edge:#d9d7d0; --accent:#1f5fbf; --warn:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --page:#17191d; --panel:#22252b; --ink:#e8e9ec; --soft:#9aa0aa; --edge:#383c44; --accent:#7fb0ff; --warn:#ff8a80; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:14px/1.45 system-ui,sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--edge); background:var(--panel); }
+  header h1 { font-size:16px; margin:0; }
+  header form, header label { display:flex; gap:6px; align-items:center; }
+  #mission { flex-basis:100%; color:var(--soft); }
+  main { display:flex; flex-wrap:wrap; gap:16px; padding:16px; align-items:flex-start; }
+  #map { flex:1 1 480px; min-width:0; }
+  canvas { width:100%; max-width:calc(100vh - 130px); min-width:280px; display:block; border:1px solid var(--edge); border-radius:6px; cursor:crosshair; }
+  #side { flex:1 1 330px; max-width:520px; display:grid; gap:12px; }
+  section { background:var(--panel); border:1px solid var(--edge); border-radius:6px; padding:10px 12px; }
+  h2 { font-size:12px; margin:0 0 6px; color:var(--soft); text-transform:uppercase; letter-spacing:.05em; }
+  button, input { font:inherit; color:inherit; background:var(--page); border:1px solid var(--edge); border-radius:5px; padding:4px 9px; }
+  button { cursor:pointer; } button:hover:not(:disabled) { border-color:var(--accent); } button:disabled { opacity:.45; cursor:default; }
+  input[type=number] { width:80px; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .meter { height:8px; border-radius:4px; background:var(--edge); overflow:hidden; margin:2px 0 8px; } .meter div { height:100%; background:var(--accent); }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; } td { padding:2px 8px 2px 0; vertical-align:top; } td:first-child { color:var(--soft); }
+  #log { max-height:190px; overflow:auto; font:12px/1.5 ui-monospace,monospace; } .bad { color:var(--warn); }
+  #status { font-weight:600; min-height:1.4em; } kbd { border:1px solid var(--edge); border-radius:3px; padding:0 4px; font-size:11px; }
+  pre { margin:0; white-space:pre-wrap; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="name">NOMA live</h1>
+  <form id="new"><label>seed <input id="seed" type="number" step="1"></label><button>New run</button></form>
+  <label><input id="truth" type="checkbox"> show hidden truth</label>
+  <span id="link"></span>
+  <div id="mission"></div>
+</header>
+<main>
+  <div id="map"><canvas id="canvas"></canvas></div>
+  <div id="side">
+    <section><h2>Rover</h2><div id="status"></div><div id="rover"></div></section>
+    <section><h2>Drive by hand</h2>
+      <div><kbd>arrows</kbd> or <kbd>W A S D</kbd> to drive. Click a cell to select it, then use a sensor (<kbd>1</kbd> <kbd>2</kbd> …).</div>
+      <div class="row" id="sensors"></div>
+      <div class="row"><button id="wait">Wait 60 s</button><button id="finish">Finish mission</button></div>
+      <form class="row" id="conclude"><input id="answer" placeholder="conclusion for selected cell" size="26"><button>Conclude</button></form>
+    </section>
+    <section><h2>Selected cell</h2><div id="selected">Nothing selected.</div></section>
+    <section><h2>Brain</h2><pre id="brain">No brain attached.</pre></section>
+    <section><h2>Log</h2><div id="log"></div></section>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("canvas"), pen = canvas.getContext("2d");
+let start, seen, hidden, look, last, over, picked, trail, busy = false;
+
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function cellKey(x, y) { const c = start.site.cell_m; return Math.trunc(x / c) + "," + Math.trunc(y / c); }
+function fits(state, condition) { return Object.entries(condition).every(([k, v]) => state[k] === v); }
+
+// --- records from the simulator ---
+const handlers = {
+  display(r) { look = r.display; },
+  header(r) {
+    start = r.run_start; seen = new Map(); hidden = {}; last = null; over = null; picked = null; trail = [];
+    $("log").replaceChildren(); $("brain").textContent = "No brain attached.";
+    $("name").textContent = start.world; $("mission").textContent = start.mission_text; $("seed").value = r.seed;
+    for (const t of start.site.known_things) learn(t);
+    sensorButtons();
+  },
+  step(r) {
+    if (r.truth.full) hidden = r.truth.full;
+    for (const [id, t] of Object.entries(r.truth.changed || {})) Object.assign(hidden[id], t);
+    const o = last = r.observation;
+    learn({ id: o.rover.on_thing, type: o.rover.on_type, x_m: o.rover.x_m, y_m: o.rover.y_m });
+    for (const e of o.events) learn({ id: e.thing, type: e.thing_type, x_m: e.x_m, y_m: e.y_m });
+    for (const t of o.things) learn(t, o.time_s);
+    const tip = trail[trail.length - 1];
+    if (!tip || tip[0] !== o.rover.x_m || tip[1] !== o.rover.y_m) trail.push([o.rover.x_m, o.rover.y_m]);
+    logStep(r);
+  },
+  end(r) { over = r.run_end; logLine("run ended: " + over.reason, over.reason !== "finished"); },
+  brain(r) { $("brain").textContent = JSON.stringify(r.state, null, 2); },
+};
+
+function learn(t, time) {
+  const key = cellKey(t.x_m, t.y_m);
+  const entry = seen.get(key) || { id: t.id, readings: [] };
+  Object.assign(entry, { type: t.type, x_m: t.x_m, y_m: t.y_m });
+  for (const r of t.readings || []) entry.readings.push({ ...r, time, from: [last.rover.x_m, last.rover.y_m] });
+  seen.set(key, entry);
+}
+
+function logStep(r) {
+  const a = r.action, res = r.observation.result;
+  if (!a) return logLine("run started");
+  const what = [a.do, a.sensor, a.target, a.to_m && "to " + a.to_m.join(", "), a.explanations && a.explanations.join(" / ")].filter(Boolean).join(" ");
+  const how = res.status === "done" ? "" : ` → ${res.status}: ${res.reason}${res.detail ? " (" + res.detail + ")" : ""}`;
+  logLine(`${r.observation.step}. ${what}${how}  [${res.time_s} s, ${res.energy_wh} Wh]`, !!how);
+  if ($("truth").checked) for (const c of r.truth.causes || []) logLine(`   truth: ${c.thing} ${c.rule}`);
+}
+function logLine(text, bad) { $("log").append(el("div", text, bad ? "bad" : "")); $("log").scrollTop = 1e9; }
+
+// --- acting ---
+async function act(what, fields) {
+  if (busy || over || !last) return;
+  busy = true; $("status").textContent = "";
+  try {
+    const step = last.step;
+    const message = { v: start.v, type: "action", action_id: "a" + (step + 1), step, do: what, ...fields };
+    const reply = await (await fetch("/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(message) })).json();
+    if (reply.error) return say(reply.error);
+    const res = reply.observation.result;
+    if (res.status !== "done") say(`${res.status}: ${res.reason}${res.detail ? " (" + res.detail + ")" : ""}`);
+    await until(() => last.step >= reply.observation.step);
+  } catch (e) { say("lost contact with the simulator"); }
+  finally { busy = false; draw(); }
+}
+function until(test) { return new Promise(done => { let n = 0; (function poll() { test() || n++ > 200 ? done() : setTimeout(poll, 10); })(); }); }
+function say(text) { $("status").textContent = text; }
+function hop(dx, dy) { if (!last) return; const c = start.site.cell_m; act("drive", { to_m: [last.rover.x_m + dx * c, last.rover.y_m + dy * c] }); }
+function sense(sensor) {
+  if (sensor.aim === "area") return act("sense", { sensor: sensor.name });
+  if (!picked) return say("select a cell first");
+  const t = seen.get(picked);
+  if (!t) return say("the rover doesn't know what is there yet");
+  act("sense", { sensor: sensor.name, target: t.id });
+}
+function sensorButtons() {
+  $("sensors").replaceChildren(...start.sensors.map((s, i) => {
+    const b = el("button", `${i + 1}  ${s.name}`);
+    b.title = `${s.aim === "area" ? "everything within" : "selected cell, up to"} ${s.range_m} m · ${s.time_s} s · ${s.energy_wh} Wh`;
+    b.onclick = () => { sense(s); b.blur(); };
+    return b;
+  }));
+}
+$("wait").onclick = e => { act("wait", { duration_s: 60 }); e.target.blur(); };
+$("finish").onclick = e => { act("finish", {}); e.target.blur(); };
+$("conclude").onsubmit = e => {
+  e.preventDefault();
+  const t = picked && seen.get(picked), answer = $("answer").value.trim();
+  if (!t || !answer) return say("select a known cell and type a conclusion");
+  act("conclude", { target: t.id, explanations: answer.split("/").map(s => s.trim()).filter(Boolean) });
+  $("answer").value = ""; $("answer").blur();
+};
+$("new").onsubmit = async e => {
+  e.preventDefault(); $("seed").blur();
+  const reply = await (await fetch("/new", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: Number($("seed").value) }) })).json();
+  say(reply.error || "");
+};
+const KEYS = { ArrowUp: [0, 1], w: [0, 1], ArrowDown: [0, -1], s: [0, -1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] };
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.target.type !== "checkbox" || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (KEYS[e.key]) { e.preventDefault(); hop(...KEYS[e.key]); }
+  else if (start && start.sensors[Number(e.key) - 1]) sense(start.sensors[Number(e.key) - 1]);
+});
+canvas.onclick = e => {
+  if (!start) return;
+  const box = canvas.getBoundingClientRect(), s = start.site;
+  const x = (e.clientX - box.left) / box.width * s.width_m, y = s.height_m - (e.clientY - box.top) / box.height * s.height_m;
+  picked = cellKey(Math.max(0, Math.min(x, s.width_m - 1e-6)), Math.max(0, Math.min(y, s.height_m - 1e-6))); draw();
+};
+$("truth").onchange = draw;
+
+// --- drawing ---
+function draw() {
+  if (!start || !last || !look) return;
+  const s = start.site, showTruth = $("truth").checked, size = 900, scale = size / s.width_m, c = s.cell_m * scale;
+  canvas.width = size; canvas.height = s.height_m * scale;
+  const X = x => x * scale, Y = y => canvas.height - y * scale;
+  pen.fillStyle = "#b9b9b4"; pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.strokeStyle = "#aaaaa5"; pen.lineWidth = 1; pen.beginPath();           // unknown cells: plain hatching
+  for (let i = -canvas.height; i < canvas.width; i += 12) { pen.moveTo(i, canvas.height); pen.lineTo(i + canvas.height, 0); } pen.stroke();
+
+  const cells = new Map();
+  for (const [key, t] of seen) cells.set(key, t);
+  if (showTruth) for (const [id, t] of Object.entries(hidden)) cells.set(cellKey(t.x_m, t.y_m), { ...t, id });
+  for (const t of cells.values()) {
+    const style = look.types[t.type]; let fill = style.colour;
+    if (showTruth) { const rule = (look.truth || []).find(r => r.of === t.type && fits(hidden[t.id].hidden, r.when)); if (rule) fill = rule.colour; }
+    const x = X(t.x_m) - c / 2, y = Y(t.y_m) - c / 2;
+    pen.fillStyle = fill; pen.fillRect(x, y, c, c);
+    pen.strokeStyle = "rgba(0,0,0,.12)"; pen.strokeRect(x, y, c, c);
+    if (style.symbol) { pen.fillStyle = "rgba(0,0,0,.45)"; pen.font = `${c * .6}px system-ui`; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillText(style.symbol, X(t.x_m), Y(t.y_m)); }
+  }
+  for (const t of seen.values()) {                                           // a dot per sensor that has read this cell
+    const used = new Set(t.readings.map(r => r.sensor)); let i = 0;
+    for (let n = 0; n < start.sensors.length; n++) if (used.has(start.sensors[n].name)) {
+      pen.fillStyle = ["#ffffff", "#1f5fbf", "#111111"][n % 3]; pen.beginPath(); pen.arc(X(t.x_m) - c / 2 + 7 + 9 * i++, Y(t.y_m) - c / 2 + 7, 3, 0, 7); pen.fill();
+    }
+  }
+  pen.lineWidth = 2; pen.setLineDash([8, 6]); pen.font = "15px system-ui"; pen.textAlign = "left"; pen.textBaseline = "top";
+  for (const a of s.areas) {
+    const [w, so, e, n] = a.rect_m; pen.strokeStyle = "rgba(0,0,0,.5)"; pen.strokeRect(X(w) + 1, Y(n) + 1, X(e) - X(w) - 2, Y(so) - Y(n) - 2);
+    const label = a.name + Object.entries(a.attributes).map(([k, v]) => ` · ${k}: ${v}`).join("");
+    pen.fillStyle = "rgba(255,255,255,.8)"; pen.fillRect(X(w) + 4, Y(n) + 4, pen.measureText(label).width + 10, 21); pen.fillStyle = "#222"; pen.fillText(label, X(w) + 9, Y(n) + 7);
+  }
+  pen.setLineDash([]); pen.strokeStyle = "rgba(31,95,191,.55)"; pen.lineWidth = 3; pen.beginPath();
+  trail.forEach(([x, y], i) => i ? pen.lineTo(X(x), Y(y)) : pen.moveTo(X(x), Y(y))); pen.stroke();
+  pen.fillStyle = "#1f5fbf"; pen.strokeStyle = "#fff"; pen.beginPath(); pen.arc(X(last.rover.x_m), Y(last.rover.y_m), c * .34, 0, 7); pen.fill(); pen.stroke();
+  if (picked) { const [px, py] = picked.split(",").map(Number); pen.strokeStyle = "#d4006a"; pen.lineWidth = 3; pen.strokeRect(px * c + 2, canvas.height - (py + 1) * c + 2, c - 4, c - 4); }
+  panels(showTruth);
+}
+
+function panels(showTruth) {
+  const r = last.rover, b = start.budget, body = document.createElement("div");
+  const bar = (label, part) => { body.append(el("div", label)); const m = el("div", undefined, "meter"), f = el("div"); f.style.width = 100 * Math.max(0, part) + "%"; m.append(f); body.append(m); };
+  bar(`battery ${r.battery_wh.toFixed(1)} of ${b.battery_wh} Wh`, r.battery_wh / b.battery_wh);
+  bar(`time left ${Math.round(r.time_left_s)} of ${b.time_s} s`, r.time_left_s / b.time_s);
+  body.append(el("div", `at ${r.x_m}, ${r.y_m} m on ${r.on_type} · step ${last.step}`));
+  if (over) body.append(el("div", "Run ended: " + over.reason, "bad"));
+  $("rover").replaceChildren(body);
+  document.querySelectorAll("#sensors button, #wait, #finish, #conclude button").forEach(x => x.disabled = !!over);
+
+  const box = $("selected"); box.replaceChildren();
+  if (!picked) return box.append("Nothing selected.");
+  const t = seen.get(picked), table = el("table");
+  const line = (k, v) => { const tr = el("tr"); tr.append(el("td", k), el("td", v)); table.append(tr); };
+  if (!t) box.append(el("div", "Unknown to the rover."));
+  else {
+    box.append(el("div", `${t.type} ${t.id} at ${t.x_m}, ${t.y_m} m`));
+    for (const x of t.readings.slice(-14).reverse())
+      line(x.property, `${x.value === null ? "couldn't tell" : x.value + (x.unit ? " " + x.unit + " ±" + x.std : " (" + Math.round(x.accuracy * 100) + "% accurate)")} · ${x.sensor} from ${x.from.join(", ")} at ${Math.round(x.time)} s`);
+  }
+  if (showTruth) {
+    const pair = Object.entries(hidden).find(([, h]) => cellKey(h.x_m, h.y_m) === picked);
+    if (pair) for (const [k, v] of [...Object.entries(pair[1].hidden), ...Object.entries(pair[1].properties)]) line("truth: " + k, String(v));
+  }
+  box.append(table);
+}
+
+// --- the stream ---
+let pending = false;
+const stream = new EventSource("/events");
+stream.onopen = () => $("link").textContent = "connected";
+stream.onerror = () => $("link").textContent = "reconnecting…";
+stream.onmessage = e => {
+  const r = JSON.parse(e.data); handlers[r.log](r);
+  if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; draw(); }); }
+};
+</script>
+</body>
+</html>

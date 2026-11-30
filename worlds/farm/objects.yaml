@@ -1,0 +1,98 @@
+schema: noma-world/0.1
+
+types:
+  plant:
+    on_map: true
+    blocks_movement: true                    # the rover keeps to the paths
+    hidden:
+      cause: [healthy, water_stress, nutrient_shortage, disease]
+      stage: [early, late]
+    starts_as: {cause: healthy, stage: early}
+    properties:
+      canopy:                                # what shows from afar: overlaps on purpose
+        values: [normal, dull, patchy]
+        table:
+          - {when: {cause: healthy}, chance: {normal: 0.88, dull: 0.08, patchy: 0.04}}
+          - {when: {cause: water_stress, stage: early}, chance: {normal: 0.30, dull: 0.55, patchy: 0.15}}
+          - {when: {cause: water_stress, stage: late}, chance: {normal: 0.05, dull: 0.75, patchy: 0.20}}
+          - {when: {cause: nutrient_shortage}, chance: {normal: 0.20, dull: 0.50, patchy: 0.30}}
+          - {when: {cause: disease, stage: early}, chance: {normal: 0.30, dull: 0.30, patchy: 0.40}}
+          - {chance: {normal: 0.05, dull: 0.35, patchy: 0.60}}
+      leaf_texture:
+        values: [normal, dry]
+        table:
+          - {when: {cause: water_stress, stage: early}, chance: {normal: 0.30, dry: 0.70}}
+          - {when: {cause: water_stress, stage: late}, chance: {normal: 0.05, dry: 0.95}}
+          - {when: {cause: disease, stage: late}, chance: {normal: 0.55, dry: 0.45}}
+          - {chance: {normal: 0.92, dry: 0.08}}
+      yellowing:
+        values: [none, older_leaves, all_leaves]
+        table:
+          - {when: {cause: nutrient_shortage}, chance: {none: 0.10, older_leaves: 0.80, all_leaves: 0.10}}
+          - {when: {cause: water_stress}, chance: {none: 0.45, older_leaves: 0.20, all_leaves: 0.35}}
+          - {when: {cause: disease}, chance: {none: 0.40, older_leaves: 0.25, all_leaves: 0.35}}
+          - {chance: {none: 0.90, older_leaves: 0.07, all_leaves: 0.03}}
+      leaf_spots:
+        values: [none, few, many]
+        table:
+          - {when: {cause: disease, stage: early}, chance: {none: 0.25, few: 0.65, many: 0.10}}
+          - {when: {cause: disease, stage: late}, chance: {none: 0.03, few: 0.27, many: 0.70}}
+          - {chance: {none: 0.92, few: 0.08, many: 0.00}}
+      soil_moisture:
+        unit: percent
+        limits: [0, 100]
+        table:
+          - {when: {cause: water_stress, stage: early}, normal: {mean: 15, sd: 4}}
+          - {when: {cause: water_stress, stage: late}, normal: {mean: 9, sd: 3}}
+          - {normal: {mean: 30, sd: 6}}
+      soil_nutrient:
+        unit: ppm
+        limits: [0, 200]
+        table:
+          - {when: {cause: nutrient_shortage}, normal: {mean: 18, sd: 6}}
+          - {normal: {mean: 50, sd: 12}}
+
+  ground:
+    on_map: false
+    hidden:
+      softness: [firm, shallow, deep]        # shallow and deep are the two depths of mud
+    starts_as: {softness: firm}
+    drive_factor:
+      - {when: {softness: shallow}, time: 3, energy: 3}
+      - {when: {softness: deep}, time: 5, energy: 5}
+    on_enter:
+      - {when: {softness: shallow}, effect: trap, chance: 0.25}
+      - {when: {softness: deep}, effect: trap, chance: 0.90}
+    hazard_when: [{softness: shallow}, {softness: deep}]
+    properties:
+      shade:
+        values: [normal, dark]
+        table:
+          - {when: {softness: firm}, chance: {normal: 0.85, dark: 0.15}}
+          - {when: {softness: shallow}, chance: {normal: 0.25, dark: 0.75}}
+          - {chance: {normal: 0.10, dark: 0.90}}
+      standing_water:                        # the tell for depth
+        values: [none, film, pool]
+        table:
+          - {when: {softness: firm}, chance: {none: 0.95, film: 0.05, pool: 0.00}}
+          - {when: {softness: shallow}, chance: {none: 0.08, film: 0.77, pool: 0.15}}
+          - {chance: {none: 0.02, film: 0.25, pool: 0.73}}
+      ground_moisture:
+        unit: percent
+        limits: [0, 100]
+        table:
+          - {when: {softness: firm}, normal: {mean: 28, sd: 6}}
+          - {when: {softness: shallow}, normal: {mean: 60, sd: 8}}
+          - {normal: {mean: 75, sd: 8}}
+
+  ditch:
+    on_map: false
+    blocks_movement: true
+
+dynamics:
+  - {name: drying_out, kind: change, of: plant, when: {cause: water_stress, stage: early},
+     every_s: 900, chance: 0.15, set: {stage: late}}
+  - {name: infection_advances, kind: change, of: plant, when: {cause: disease, stage: early},
+     every_s: 900, chance: 0.15, set: {stage: late}}
+  - {name: contagion, kind: spread, of: plant, when: {cause: disease}, to: {cause: healthy},
+     within_m: 1.0, every_s: 900, chance: 0.06, set: {cause: disease, stage: early}}

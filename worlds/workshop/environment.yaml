@@ -1,0 +1,32 @@
+schema: noma-world/0.1
+name: workshop_toy
+mission_text: >
+  Check the machines. Find out why any of them are running badly,
+  and tell me which to shut down first.
+
+grid: {width: 12, height: 8, cell_m: 2.0}      # a different cell size, on purpose
+budget: {battery_wh: {range: [25, 35]}, time_s: 5400, max_steps: 1000}
+development_seeds: {from: 1, to: 9999}
+
+areas:
+  - name: main_hall
+    rect_m: [0, 0, 24, 16]
+    attributes: {ventilation: {choose: {good: 0.5, poor: 0.5}}}
+
+rover_start: {edge: west, on: slab}
+
+place:
+  - {type: slab, pattern: fill}
+  - {type: machine, pattern: scatter, count: {range: [8, 12]}, replaces: [slab]}
+  - {type: pillar, pattern: scatter, count: {range: [2, 4]}, replaces: [slab]}
+
+hidden_states:
+  - {of: machine, pattern: scatter, count: {range: [2, 3]}, set: {fault: worn_bearing, stage: early}}
+  - {of: machine, pattern: scatter, count: {range: [1, 3]}, set: {fault: overheating, stage: early},
+     prefer: {ventilation: poor, weight: 3}}
+  - {of: slab, pattern: patches, count: {range: [1, 2]}, radius_m: {range: [1.0, 2.5]}, density: 0.9,
+     set: {slick: oily}}
+
+guarantee:
+  start_is_safe_within_m: 2.5
+  reachable_without_hazards: {type: machine, fraction: 1.0}

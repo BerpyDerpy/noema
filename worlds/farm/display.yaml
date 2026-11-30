@@ -1,0 +1,11 @@
+schema: noma-world/0.1
+types:
+  plant: {colour: "#5a9e4b", symbol: "♣"}
+  ground: {colour: "#c9b28a", symbol: ""}
+  ditch: {colour: "#3d4a57", symbol: "≈"}
+truth:          # shown only when the viewer's truth layer is on
+  - {of: plant, when: {cause: water_stress}, colour: "#d9a441"}
+  - {of: plant, when: {cause: nutrient_shortage}, colour: "#d6d65c"}
+  - {of: plant, when: {cause: disease}, colour: "#b5483a"}
+  - {of: ground, when: {softness: shallow}, colour: "#8a6a45"}
+  - {of: ground, when: {softness: deep}, colour: "#553d26"}

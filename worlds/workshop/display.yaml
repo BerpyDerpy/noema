@@ -1,0 +1,9 @@
+schema: noma-world/0.1
+types:
+  machine: {colour: "#6b7fa3", symbol: "⚙"}
+  slab: {colour: "#d8d8d4", symbol: ""}
+  pillar: {colour: "#444444", symbol: "■"}
+truth:
+  - {of: machine, when: {fault: worn_bearing}, colour: "#d9a441"}
+  - {of: machine, when: {fault: overheating}, colour: "#b5483a"}
+  - {of: slab, when: {slick: oily}, colour: "#7a7358"}

@@ -1,0 +1,56 @@
+schema: noma-world/0.1
+
+types:
+  machine:
+    on_map: true
+    blocks_movement: true
+    hidden:
+      fault: [sound, worn_bearing, overheating]
+      stage: [early, late]
+    starts_as: {fault: sound, stage: early}
+    properties:
+      noise_level:                           # heard from afar: overlaps on purpose
+        values: [quiet, rough]
+        table:
+          - {when: {fault: sound}, chance: {quiet: 0.90, rough: 0.10}}
+          - {when: {fault: worn_bearing}, chance: {quiet: 0.25, rough: 0.75}}
+          - {chance: {quiet: 0.40, rough: 0.60}}
+      casing_temp:
+        unit: celsius
+        limits: [10, 150]
+        table:
+          - {when: {fault: overheating, stage: early}, normal: {mean: 75, sd: 6}}
+          - {when: {fault: overheating, stage: late}, normal: {mean: 100, sd: 8}}
+          - {when: {fault: worn_bearing}, normal: {mean: 58, sd: 6}}
+          - {normal: {mean: 45, sd: 5}}
+      vibration:
+        unit: mm_per_s
+        limits: [0, 50]
+        table:
+          - {when: {fault: worn_bearing}, normal: {mean: 11, sd: 2}}
+          - {normal: {mean: 3, sd: 1}}
+
+  slab:
+    on_map: false
+    hidden:
+      slick: [dry, oily]
+    starts_as: {slick: dry}
+    on_enter:
+      - {when: {slick: oily}, effect: trap, chance: 0.50}
+    hazard_when: [{slick: oily}]
+    properties:
+      sheen:
+        values: [matte, shiny]
+        table:
+          - {when: {slick: oily}, chance: {matte: 0.20, shiny: 0.80}}
+          - {chance: {matte: 0.90, shiny: 0.10}}
+
+  pillar:
+    on_map: true
+    blocks_movement: true
+
+dynamics:
+  - {name: heat_builds, kind: change, of: machine, when: {fault: overheating, stage: early},
+     every_s: 600, chance: 0.20, set: {stage: late}}
+  - {name: slick_creeps, kind: spread, of: slab, when: {slick: oily}, to: {slick: dry},
+     within_m: 2.0, every_s: 600, chance: 0.04, set: {slick: oily}}

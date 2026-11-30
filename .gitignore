@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Model weights (large, downloaded separately)
+models/
+*.gguf
+
+# Run outputs
+runs/
+logs/
+
+# Locked held-out test seeds — owned by the project lead, never in the repo
+locked_seeds/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

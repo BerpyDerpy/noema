@@ -1,0 +1,31 @@
+schema: noma-world/0.1
+
+drive: {max_hop_m: 1.0, time_s_per_m: 10, energy_wh_per_m: 0.25}
+wait: {energy_wh_per_s: 0.0005}
+
+sensors:
+  wide_look:
+    aim: area
+    range_m: 5.0
+    cost: {time_s: 20, energy_wh: 0.1}
+    reads:
+      - {property: canopy, of: plant, accuracy: [{within_m: 2, value: 0.85}, {within_m: 5, value: 0.70}], miss: 0.05}
+      - {property: shade, of: ground, accuracy: [{within_m: 2, value: 0.85}, {within_m: 5, value: 0.70}], miss: 0.05}
+  close_look:
+    aim: thing
+    range_m: 1.0
+    cost: {time_s: 60, energy_wh: 0.4}
+    reads:
+      - {property: leaf_texture, of: plant, accuracy: [{within_m: 1, value: 0.90}], miss: 0.03}
+      - {property: yellowing, of: plant, accuracy: [{within_m: 1, value: 0.90}], miss: 0.03}
+      - {property: leaf_spots, of: plant, accuracy: [{within_m: 1, value: 0.90}], miss: 0.03}
+      - {property: shade, of: ground, accuracy: [{within_m: 1, value: 0.95}], miss: 0.0}
+      - {property: standing_water, of: ground, accuracy: [{within_m: 1, value: 0.92}], miss: 0.03}
+  soil_probe:
+    aim: thing
+    range_m: 1.0
+    cost: {time_s: 300, energy_wh: 0.8}
+    reads:
+      - {property: soil_moisture, of: plant, std: 3, miss: 0.0}
+      - {property: soil_nutrient, of: plant, std: 5, miss: 0.0}
+      - {property: ground_moisture, of: ground, std: 3, miss: 0.0}

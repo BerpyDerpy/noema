@@ -1,0 +1,40 @@
+schema: noma-world/0.1
+name: farm_v1
+mission_text: >
+  Survey both fields. Find out what is wrong with any plants that look unwell,
+  and tell me which ones need attention first.
+
+grid: {width: 20, height: 20, cell_m: 1.0}
+budget: {battery_wh: {range: [55, 70]}, time_s: 14400, max_steps: 2000}
+development_seeds: {from: 1, to: 9999}
+
+areas:
+  - name: south_field
+    rect_m: [0, 0, 20, 10]
+    attributes: {drainage: {choose: {good: 0.6, poor: 0.4}}}
+  - name: north_field
+    rect_m: [0, 10, 20, 20]
+    attributes: {drainage: {choose: {good: 0.6, poor: 0.4}}}
+
+rover_start: {edge: south, on: ground}
+
+place:
+  - {type: ground, pattern: fill}
+  - {type: plant, pattern: stripes, along: x, stripe_m: 1, gap_m: {range: [1, 2]}, margin_m: 2}
+  - {type: ditch, pattern: line, count: {range: [1, 3]}, length_m: {range: [4, 9]}, replaces: [ground]}
+
+hidden_states:
+  - {of: plant, pattern: patches, count: {range: [1, 3]}, radius_m: {range: [1.0, 2.5]}, density: 0.7,
+     set: {cause: water_stress, stage: early}, prefer: {drainage: good, weight: 4}}
+  - {of: plant, pattern: patches, count: {range: [1, 3]}, radius_m: {range: [1.0, 2.5]}, density: 0.7,
+     set: {cause: nutrient_shortage, stage: early}}
+  - {of: plant, pattern: patches, count: {range: [1, 2]}, radius_m: {range: [1.0, 2.0]}, density: 0.7,
+     set: {cause: disease, stage: early}, prefer: {drainage: poor, weight: 4}}
+  - {of: ground, pattern: patches, count: {range: [3, 5]}, radius_m: {range: [1.0, 2.0]}, density: 0.8,
+     set: {softness: shallow}, prefer: {drainage: poor, weight: 4}}
+  - {of: ground, pattern: patches, count: {range: [1, 3]}, radius_m: {range: [1.0, 1.5]}, density: 0.8,
+     set: {softness: deep}, prefer: {drainage: poor, weight: 4}}
+
+guarantee:
+  start_is_safe_within_m: 1.5
+  reachable_without_hazards: {type: plant, fraction: 0.95}

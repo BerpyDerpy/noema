@@ -1,0 +1,14 @@
+# Used by the vocabulary check (tests/test_vocabulary.py).
+# Every name in every world file is banned from code automatically.
+
+# Also banned: domain words that may not appear as names in any world file.
+extra: [crop, crops, farm, farming, leaf, leaves, mud, muddy, disease, diseased, infected, yellow,
+        wilt, soil, irrigation, fertiliser, fertilizer, weed, weeds, fungus, warehouse, workshop, machine,
+        machines, bearing, motor, oil, oily, ditch, harvest, plant, plants, tractor]
+
+# Allowed: words that mean nothing in particular, which world files happen to use inside names.
+neutral:
+  [none, normal, all, many, per, out, main,   # ordinary English
+   north, south,                              # directions
+   cause, noise,                              # the engine's own generic ideas
+   close, deep, look, dark, field]            # programming words: close a file, deep copy, dataclass field, dark theme

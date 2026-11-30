@@ -1,0 +1,21 @@
+[project]
+name = "noma"
+version = "0.1.0"
+description = "Offline semantic autonomy brain for a rover, and the simulator it is developed in"
+requires-python = ">=3.12"
+dependencies = ["pyyaml>=6", "gymnasium>=1.0"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["noma"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# A sourced ROS install injects these plugins into every pytest run and breaks it.
+addopts = "-p no:launch_testing -p no:launch_ros"
